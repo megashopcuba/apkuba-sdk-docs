@@ -95,6 +95,10 @@ export default defineConfig({
               label: "Estado de apps",
               link: "/utilidades/aplicaciones",
             },
+            {
+              label: "Actualizaciones",
+              link: "/utilidades/actualizaciones",
+            },
           ],
         },
       ],

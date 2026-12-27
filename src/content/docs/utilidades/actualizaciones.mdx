@@ -1,0 +1,82 @@
+---
+title: Comprobación de actualizaciones
+description: Consulta actualizaciones de Apklis y preséntalas con diálogo, snackbar o solo como información
+---
+
+`UpdateUtility` consulta la versión más reciente de una aplicación publicada en Apklis. `checkUpdate` es una función `suspend`: ejecútala desde una corrutina. Las solicitudes de red se ejecutan en `Dispatchers.IO`; los callbacks y componentes visuales se gestionan en el hilo principal.
+
+Los ejemplos usan `lifecycleScope`, disponible con `androidx.lifecycle:lifecycle-runtime-ktx`. También puedes llamar la función desde cualquier otra `CoroutineScope` vinculada al ciclo de vida de tu pantalla.
+
+## Modos de presentación
+
+El parámetro `handling` acepta `UpdateHandling.DIALOG`, `UpdateHandling.SNACK` o `UpdateHandling.INFO`:
+
+| Modo | Comportamiento |
+|---|---|
+| `DIALOG` | Obtiene el enlace mediante `getDownloadLink` y muestra un diálogo personalizado con icono, desarrollador, versión, calificación, reseñas, tamaño, descripción y changelog. Ofrece descargar con `DownloadManager`, abrir la ficha en Apkuba o abrirla en Apklis mediante botones diferenciados. |
+| `SNACK` | Muestra un `Snackbar` con duración configurable. Su botón abre el mismo diálogo de descarga. Requiere `snackbarAnchor`. |
+| `INFO` | No muestra interfaz. Entrega el resultado a `onResult`. |
+
+## Ejemplo
+
+```kotlin
+import androidx.lifecycle.lifecycleScope
+import com.google.android.material.snackbar.Snackbar
+import cu.apkuba.sdk.core.apklis.UpdateHandling
+import cu.apkuba.sdk.core.apklis.UpdateUtility
+import kotlinx.coroutines.launch
+
+lifecycleScope.launch {
+    UpdateUtility.checkUpdate(
+        activity = this@MainActivity,
+        appPackage = "cu.apkuba.test",
+        currentVersion = 1L,
+        handling = UpdateHandling.DIALOG,
+        onResult = { app ->
+            if (app != null) {
+                println("Actualización: ${app.lastRelease?.versionName}")
+            } else {
+                println("No hay actualización disponible")
+            }
+        },
+        onError = { error ->
+            println("Error consultando actualizaciones: ${error.message}")
+        }
+    )
+}
+```
+
+Para mostrar un snackbar, proporciona una vista de anclaje y una duración. `Snackbar.LENGTH_SHORT`, `Snackbar.LENGTH_LONG` y `Snackbar.LENGTH_INDEFINITE` son opciones habituales; también puedes pasar una duración personalizada en milisegundos.
+
+```kotlin
+lifecycleScope.launch {
+    UpdateUtility.checkUpdate(
+        activity = this@MainActivity,
+        appPackage = "cu.apkuba.test",
+        currentVersion = 1L,
+        handling = UpdateHandling.SNACK,
+        snackbarAnchor = findViewById(android.R.id.content),
+        snackbarDuration = Snackbar.LENGTH_INDEFINITE,
+        onResult = { app ->
+            app?.let { println("Nueva versión ${it.lastRelease?.versionName}") }
+        },
+        onError = { error -> println(error.message) }
+    )
+}
+```
+
+## Parámetros y resultado
+
+| Parámetro | Descripción |
+|---|---|
+| `activity` | Activity usada para presentar el diálogo o el snackbar. |
+| `appPackage` | Package name publicado en Apklis. |
+| `currentVersion` | `versionCode` instalado; el SDK compara este valor con la última versión publicada. |
+| `handling` | Modo de presentación. |
+| `snackbarAnchor` | Vista donde se ancla el snackbar; obligatoria para `SNACK`. |
+| `snackbarDuration` | Duración del snackbar, usando constantes de Material o milisegundos. |
+| `dialogInterface` | Implementación opcional de `UpdateDialogInterface` para personalizar el diálogo. Si se omite, se usa el diálogo incluido en el SDK. |
+| `onResult` | Recibe `Application` si hay actualización, o `null` si no hay. Se invoca en el hilo principal. |
+| `onError` | Recibe excepciones de red o configuración; se invoca en el hilo principal. |
+
+La firma es `suspend fun checkUpdate(...): Application?`. La función retorna el `Application` encontrado; retorna `null` si no hay actualización o si ocurre un error. Usa `onError` para distinguir errores de una respuesta sin actualizaciones. La sobrecarga síncrona `checkUpdate(appPackage, currentVersion)` sigue disponible por compatibilidad y debe ejecutarse fuera del hilo principal.
